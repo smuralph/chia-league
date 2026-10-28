@@ -2,78 +2,78 @@
   "leagueName": "Chia League",
   "season": 2026,
   "leagueId": "793823",
-  "currentWeek": 6,
+  "currentWeek": 8,
   "teams": [
     {
       "draftOrder": 1,
       "teamId": "5",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Big OH TD's",
       "owner": "Albert Martinez"
     },
     {
       "draftOrder": 2,
       "teamId": "2",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Sean Taylor’s Machete",
       "owner": "Robert Tinajero"
     },
     {
       "draftOrder": 3,
       "teamId": "10",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Moron Dogs",
       "owner": "Chris Devlin"
     },
     {
       "draftOrder": 4,
       "teamId": "12",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "shooKC ones",
       "owner": "Chris Varughese"
     },
     {
       "draftOrder": 5,
       "teamId": "11",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Omar's 12-gauge",
       "owner": "Rafael Guevara"
     },
     {
       "draftOrder": 6,
       "teamId": "6",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Watch Dak Waddle n Skattebo",
       "owner": "Roger Torres"
     },
     {
       "draftOrder": 7,
       "teamId": "1",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Run it Back (from the Trunk)",
       "owner": "Rito Guia"
     },
     {
       "draftOrder": 8,
       "teamId": "9",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Living Tha Dream",
       "owner": "Dario Lopez"
     },
     {
       "draftOrder": 9,
       "teamId": "3",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Picken Flowers",
       "owner": "Misael Rubio"
     },
     {
       "draftOrder": 10,
       "teamId": "4",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Titan up!",
       "owner": "Marco De Leon"
     },
     {
       "draftOrder": 11,
       "teamId": "7",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Darth Vaaadeeerrrsss",
       "owner": "Ernie Meza"
     },
     {
       "draftOrder": 12,
       "teamId": "8",
-      "teamName": "TBD - verify against live Yahoo team page",
+      "teamName": "Gotham Rogues",
       "owner": "Daniel Murray"
     }
   ],
