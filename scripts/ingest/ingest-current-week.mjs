@@ -67,7 +67,7 @@ function extractPlayerRows(payload) {
       positionGroup: table.sectionLabel,
       pos: position,
       playerName: row[table.sectionLabel] || null,
-      isBench: position === "BN",
+      isBench: position === "BN" || position === "IR",
       bye: toNumber(row.Bye),
       fanPoints: toNumber(fanPoints),
       projectedPoints: toNumber(projectedPoints),

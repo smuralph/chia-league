@@ -39,7 +39,7 @@ function normalizeTeamWeek(payload) {
       positionGroup: table.sectionLabel,
       position,
       playerName,
-      isBench: position === "BN",
+      isBench: position === "BN" || position === "IR",
       bye: toNumber(row.Bye),
       fanPoints: toNumber(fanPointsValue),
       projectedPoints: toNumber(projectedPointsValue),
