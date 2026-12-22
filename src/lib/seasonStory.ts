@@ -364,7 +364,9 @@ export function buildSeasonStory(
   let headline = champion
     ? `${champion.owner} claimed the ${season} title, finishing ${champion.wins}-${champion.losses}${champion.ties ? `-${champion.ties}` : ""}.`
     : latestWeek
-      ? `The ${season} season is in the books through Week ${latestWeek}.`
+      ? season === 2026
+        ? `The ${season} standings are current through Week ${latestWeek}.`
+        : `The ${season} season is in the books through Week ${latestWeek}.`
       : `The ${season} season is in the books.`;
 
   if (biggestCollapse) {

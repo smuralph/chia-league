@@ -12,6 +12,7 @@ import { buildSeasonStory } from "@/lib/seasonStory";
 import { WeeklyScoresChart } from "@/components/WeeklyScoresChart";
 import { LeagueStory } from "@/components/LeagueStory";
 import { CurrentSeasonPreviewCharts } from "@/components/CurrentSeasonPreviewCharts";
+import { LivePlayoffBracketButton } from "@/components/LivePlayoffBracketButton";
 
 export default async function SeasonPage({ params }: PageProps<"/seasons/[year]">) {
   const { year } = await params;
@@ -30,6 +31,11 @@ export default async function SeasonPage({ params }: PageProps<"/seasons/[year]"
   if (standings.length === 0) notFound();
 
   const story = buildSeasonStory(season, weeklyMatchups, standings, weeklyProjections);
+  const currentSeasonStandings = season === 2026
+    ? [...standings]
+      .sort((a, b) => b.wins - a.wins || b.pointsFor - a.pointsFor || a.owner.localeCompare(b.owner))
+      .map((row, index) => ({ ...row, finalRank: index + 1 }))
+    : standings;
 
   return (
     <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-10 flex flex-col gap-8">
@@ -40,6 +46,7 @@ export default async function SeasonPage({ params }: PageProps<"/seasons/[year]"
         <h1 className="text-3xl font-bold mt-2" style={{ color: "var(--foreground)" }}>
           {season} Season
         </h1>
+        {season === 2026 && <LivePlayoffBracketButton className="mt-3" />}
       </div>
 
       <LeagueStory story={story} />
@@ -66,28 +73,28 @@ export default async function SeasonPage({ params }: PageProps<"/seasons/[year]"
         style={{ background: "var(--surface)", borderColor: "var(--border)" }}
       >
         <h3 className="text-sm font-semibold p-4 pb-0" style={{ color: "var(--foreground)" }}>
-          Final Standings
+          {season === 2026 ? "Current Standings" : "Final Standings"}
         </h3>
         <table className="w-full text-sm mt-2" style={{ fontVariantNumeric: "tabular-nums" }}>
           <thead>
             <tr style={{ color: "var(--text-muted)" }} className="text-left uppercase text-xs tracking-wide">
-              <th className="py-2 px-4">#</th>
+              <th className="py-2 px-4">{season === 2026 ? "Seed" : "#"}</th>
               <th className="py-2 px-4">Team</th>
               <th className="py-2 px-4">Owner</th>
               <th className="py-2 px-4">Record</th>
               <th className="py-2 px-4">PF</th>
               <th className="py-2 px-4">PA</th>
-              <th className="py-2 px-4">Playoffs</th>
+              <th className="py-2 px-4">{season === 2026 ? "Bracket" : "Playoffs"}</th>
             </tr>
           </thead>
           <tbody>
-            {standings.map((row) => (
+            {currentSeasonStandings.map((row) => (
               <tr key={row.owner} style={{ borderTop: "1px solid var(--gridline)" }}>
                 <td className="py-2 px-4" style={{ color: "var(--text-muted)" }}>
                   {row.finalRank}
                 </td>
                 <td className="py-2 px-4 font-medium" style={{ color: "var(--foreground)" }}>
-                  {row.teamName} {row.champion && "🏆"}
+                  {row.teamName}{season === 2026 && row.finalRank <= 6 ? " *" : ""} {row.champion && "🏆"}
                 </td>
                 <td className="py-2 px-4" style={{ color: "var(--text-secondary)" }}>
                   {row.owner}
@@ -103,12 +110,19 @@ export default async function SeasonPage({ params }: PageProps<"/seasons/[year]"
                   {row.pointsAgainst.toLocaleString(undefined, { maximumFractionDigits: 1 })}
                 </td>
                 <td className="py-2 px-4" style={{ color: "var(--text-secondary)" }}>
-                  {row.madePlayoffs ? "✓" : ""}
+                  {season === 2026
+                    ? row.finalRank <= 6 ? "Championship" : "Consolation"
+                    : row.madePlayoffs ? "✓" : ""}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        {season === 2026 && (
+          <p className="px-4 pb-4 text-xs" style={{ color: "var(--text-muted)" }}>
+            * Clinched a top-six seed in the championship bracket. Seeds 7–12 enter the consolation bracket.
+          </p>
+        )}
       </section>
 
       <WeeklyScoresChart scores={weeklyScores} projections={weeklyProjections} />

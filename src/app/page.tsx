@@ -12,6 +12,7 @@ import { PointsOverTimeChart } from "@/components/PointsOverTimeChart";
 import { TeamNameCloud } from "@/components/TeamNameCloud";
 import { PlayerNetworkGraph } from "@/components/PlayerNetworkGraph";
 import { Live2026SeasonButton } from "@/components/Live2026SeasonButton";
+import { LivePlayoffBracketButton } from "@/components/LivePlayoffBracketButton";
 
 export const dynamic = "force-dynamic";
 
@@ -29,8 +30,9 @@ export default async function Home() {
     <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-10 flex flex-col gap-8">
       <div className="relative">
         <TeamNameCloud names={teamNames} title="Chia's Battle for the Sword" subtitle="League at a Glance · 2018 – 2026" />
-        <div className="absolute right-0 top-0 z-10 mt-4 mr-4">
+        <div className="absolute right-0 top-0 z-10 mt-4 mr-4 flex flex-col items-end gap-3">
           <Live2026SeasonButton />
+          <LivePlayoffBracketButton />
         </div>
       </div>
 
