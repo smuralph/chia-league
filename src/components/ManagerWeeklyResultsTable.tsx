@@ -7,6 +7,8 @@ const RESULT_COLOR: Record<ManagerWeekResult["result"], string> = {
   W: "var(--success)",
   L: "var(--critical)",
   T: "var(--text-muted)",
+  BYE: "var(--text-muted)",
+  "—": "var(--text-muted)",
 };
 
 export function ManagerWeeklyResultsTable({
@@ -75,7 +77,7 @@ export function ManagerWeeklyResultsTable({
                 {r.points.toLocaleString(undefined, { maximumFractionDigits: 1 })}
               </td>
               <td className="py-2 px-4" style={{ color: "var(--text-secondary)" }}>
-                {r.opponentPoints.toLocaleString(undefined, { maximumFractionDigits: 1 })}
+                {r.opponentPoints === null ? "—" : r.opponentPoints.toLocaleString(undefined, { maximumFractionDigits: 1 })}
               </td>
               <td className="py-2 px-4">
                 <div className="flex flex-col gap-0.5">

@@ -73,7 +73,7 @@ export default async function SeasonPage({ params }: PageProps<"/seasons/[year]"
         style={{ background: "var(--surface)", borderColor: "var(--border)" }}
       >
         <h3 className="text-sm font-semibold p-4 pb-0" style={{ color: "var(--foreground)" }}>
-          {season === 2026 ? "Current Standings" : "Final Standings"}
+          {season === 2026 ? "Regular-season standings · through Week 14" : "Final Standings"}
         </h3>
         <table className="w-full text-sm mt-2" style={{ fontVariantNumeric: "tabular-nums" }}>
           <thead>

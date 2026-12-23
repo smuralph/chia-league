@@ -1,68 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { SeasonStandingsRow, WeeklyMatchupRow } from "@/lib/queries";
-
-type BracketTeam = Pick<SeasonStandingsRow, "finalRank" | "teamName" | "owner">;
-type BracketSlot = { team: BracketTeam | null; label: string; points?: number };
-type BracketGame = { left: BracketSlot; right: BracketSlot; week: number };
-type BracketRound = { title: string; games: BracketGame[]; positions: number[] };
-type Bracket = { title: "Championship" | "Consolation"; rounds: BracketRound[] };
-
-function slot(team: BracketTeam): BracketSlot {
-  return { team, label: `#${team.finalRank}` };
-}
-
-function pending(label: string): BracketSlot {
-  return { team: null, label };
-}
-
-function getRecordedGames(
-  week: number,
-  teams: BracketTeam[],
-  weeklyMatchups: WeeklyMatchupRow[]
-): BracketGame[] {
-  const eligibleOwners = new Set(teams.map((team) => team.owner));
-  const teamsByOwner = new Map(teams.map((team) => [team.owner, team]));
-  const seen = new Set<string>();
-
-  return weeklyMatchups.flatMap((matchup) => {
-    if (
-      matchup.week !== week ||
-      !matchup.opponentOwner ||
-      !eligibleOwners.has(matchup.owner) ||
-      !eligibleOwners.has(matchup.opponentOwner)
-    ) {
-      return [];
-    }
-
-    const pair = [matchup.owner, matchup.opponentOwner].sort();
-    const key = pair.join("|");
-    if (seen.has(key)) return [];
-    seen.add(key);
-
-    const leftTeam = teamsByOwner.get(pair[0]);
-    const rightTeam = teamsByOwner.get(pair[1]);
-    if (!leftTeam || !rightTeam) return [];
-
-    const leftPoints = matchup.owner === leftTeam.owner ? matchup.points : matchup.opponentPoints;
-    const rightPoints = matchup.owner === rightTeam.owner ? matchup.points : matchup.opponentPoints;
-
-    return [{
-      left: { ...slot(leftTeam), points: leftPoints },
-      right: { ...slot(rightTeam), points: rightPoints },
-      week,
-    }];
-  });
-}
-
-function sortGamesBySeed(games: BracketGame[], direction: "ascending" | "descending") {
-  return [...games].sort((a, b) => {
-    const aSeed = Math.min(a.left.team!.finalRank, a.right.team!.finalRank);
-    const bSeed = Math.min(b.left.team!.finalRank, b.right.team!.finalRank);
-    return direction === "ascending" ? aSeed - bSeed : bSeed - aSeed;
-  });
-}
+import type { SeasonStandingsRow, WeeklyMatchupRow, WeeklyScorePoint } from "@/lib/queries";
+import { buildBracket, type BracketGame, type BracketRound } from "@/lib/playoffBracket";
 
 function MatchupCard({ game }: { game: BracketGame }) {
   return (
@@ -115,74 +55,18 @@ function RoundColumn({ round }: { round: BracketRound }) {
   );
 }
 
-function buildBracket(
-  teams: BracketTeam[],
-  weeklyMatchups: WeeklyMatchupRow[],
-  selectedBracket: "Championship" | "Consolation"
-): Bracket | null {
-  const cohortStart = selectedBracket === "Championship" ? 0 : 6;
-  const cohort = teams.slice(cohortStart, cohortStart + 6);
-  if (cohort.length < 6) return null;
-
-  const [topSeed, secondSeed, thirdSeed, fourthSeed, fifthSeed, sixthSeed] = cohort;
-  const byeTitle = `${selectedBracket} first-round bye`;
-  const byeTop = { left: slot(topSeed), right: pending(byeTitle), week: 15 };
-  const byeBottom = { left: slot(secondSeed), right: pending(byeTitle), week: 15 };
-  const recordedOpening = sortGamesBySeed(getRecordedGames(15, cohort, weeklyMatchups), "descending");
-  const openingGames = recordedOpening.length === 2
-    ? recordedOpening
-    : [
-      { left: slot(fourthSeed), right: slot(fifthSeed), week: 15 },
-      { left: slot(thirdSeed), right: slot(sixthSeed), week: 15 },
-    ];
-  const recordedSemifinals = sortGamesBySeed(getRecordedGames(16, cohort, weeklyMatchups), "ascending");
-  const semifinalGames = recordedSemifinals.length === 2
-    ? recordedSemifinals
-    : [
-      { left: slot(topSeed), right: pending("Winner of opening game 1"), week: 16 },
-      { left: slot(secondSeed), right: pending("Winner of opening game 2"), week: 16 },
-    ];
-  const recordedFinal = getRecordedGames(17, cohort, weeklyMatchups);
-  const finalGame = recordedFinal.length === 1
-    ? recordedFinal[0]
-    : {
-      left: pending("Winner of semifinal 1"),
-      right: pending("Winner of semifinal 2"),
-      week: 17,
-    };
-
-  return {
-    title: selectedBracket,
-    rounds: [
-      {
-        title: "Week 15 · Opening round",
-        games: [byeTop, ...openingGames, byeBottom],
-        positions: [1, 3, 5, 7],
-      },
-      {
-        title: "Week 16 · Semifinals",
-        games: semifinalGames,
-        positions: [2, 6],
-      },
-      {
-        title: `Week 17 · ${selectedBracket}`,
-        games: [finalGame],
-        positions: [4],
-      },
-    ],
-  };
-}
-
 export function CurrentSeasonPlayoffBracket({
   standings,
   weeklyMatchups,
+  weeklyScores,
 }: {
   standings: SeasonStandingsRow[];
   weeklyMatchups: WeeklyMatchupRow[];
+  weeklyScores: WeeklyScorePoint[];
 }) {
   const [selectedBracket, setSelectedBracket] = useState<"Championship" | "Consolation">("Championship");
   const ordered = [...standings].sort((a, b) => a.finalRank - b.finalRank);
-  const bracket = buildBracket(ordered, weeklyMatchups, selectedBracket);
+  const bracket = buildBracket(ordered, weeklyMatchups, weeklyScores, selectedBracket);
   if (!bracket) return null;
 
   return (

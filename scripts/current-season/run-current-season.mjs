@@ -15,7 +15,7 @@ function ensureConfig() {
 
 function runScript(scriptName) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [scriptName], {
+    const child = spawn(process.execPath, [scriptName, ...process.argv.slice(2)], {
       cwd: __dirname,
       stdio: "inherit",
     });

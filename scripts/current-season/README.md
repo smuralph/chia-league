@@ -1,5 +1,17 @@
 # Current-season fallback: Option B
 
+## Week 15 ingestion
+
+After Yahoo has finalized Week 15, run these commands from the project root:
+
+```powershell
+node scripts\current-season\scrape-current-week.mjs --week=15
+node scripts\ingest\ingest-current-week.mjs --week=15
+node scripts\ingest\verify-week.mjs 15
+```
+
+The ingester writes to the database configured in `.env.local`, inside a transaction. It requires all 12 rosters, four explicitly detected byes matching the confirmed bracket, and reciprocal scores for the four matchups; resolve scrape errors before retrying. Bye teams retain their weekly scores and player stats without receiving a win or loss. The 2026 regular-season standings and bracket seeds remain based on Weeks 1–14. The scrape does not determine whether Yahoo has finalized scores, so wait for the matchup week to finish and any scoring corrections before ingesting.
+
 This folder stores the ready-to-activate scrape + normalize pipeline for when the new fantasy season begins and Yahoo API access is still unavailable.
 
 ## Goal

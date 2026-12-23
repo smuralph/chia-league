@@ -22,7 +22,7 @@ export type LeagueKpis = {
 
 export async function getLeagueKpis(): Promise<LeagueKpis> {
   const [games, bestSeasonWinPct, careerWins, careerPoints, playoffApps, championships] = await Promise.all([
-    pool.query(`SELECT COUNT(*) AS n FROM weekly_matchups WHERE season >= $1`, [MIN_STAT_SEASON]),
+    pool.query(`SELECT COUNT(*) AS n FROM weekly_matchups WHERE season >= $1 AND (season <> 2026 OR opponent_owner_id IS NOT NULL)`, [MIN_STAT_SEASON]),
     pool.query(
       `
         SELECT o.name AS owner, tbs.season,
@@ -103,7 +103,8 @@ async function getLongestStreakRecords(): Promise<{
     FROM weekly_matchups wm
     JOIN owners o ON o.id = wm.owner_id
     LEFT JOIN owners oo ON oo.id = wm.opponent_owner_id
-    WHERE wm.season >= $1
+    WHERE wm.season >= $1 AND (wm.season <> 2026 OR
+      (wm.opponent_owner_id IS NOT NULL AND wm.opponent_points IS NOT NULL))
     ORDER BY wm.season, wm.week, o.name
   `,
     [MIN_STAT_SEASON]
@@ -300,7 +301,7 @@ export type SeasonSummary = {
 export async function getSeasonSummary(season: number): Promise<SeasonSummary> {
   const rows = await getSeasonStandings(season);
   const champion = rows.find((row) => row.champion)?.owner ?? null;
-  const runnerUp = rows.find((row) => row.finalRank === 2)?.owner ?? null;
+  const runnerUp = season === 2026 && !champion ? null : rows.find((row) => row.finalRank === 2)?.owner ?? null;
   const highest = [...rows].sort((a, b) => b.pointsFor - a.pointsFor)[0];
   const bestRecordRow = [...rows].sort((a, b) => b.wins - a.wins || b.pointsFor - a.pointsFor)[0];
 
@@ -339,7 +340,7 @@ export async function getSeasonStandings(season: number): Promise<SeasonStanding
         SUM(points_scored) AS points_for,
         SUM(opponent_points) AS points_against
       FROM weekly_matchups
-      WHERE season = $1
+      WHERE season = $1 AND (season <> 2026 OR week <= 14)
       GROUP BY season, owner_id
     ), calculated AS (
       SELECT tbs.team_name, o.name AS owner, tbs.made_playoffs, tbs.champion,
@@ -422,7 +423,8 @@ export async function getSeasonWeeklyMatchups(season: number): Promise<WeeklyMat
     FROM weekly_matchups wm
     JOIN owners o ON o.id = wm.owner_id
     LEFT JOIN owners oo ON oo.id = wm.opponent_owner_id
-    WHERE wm.season = $1
+    WHERE wm.season = $1 AND (wm.season <> 2026 OR
+      (wm.opponent_owner_id IS NOT NULL AND wm.opponent_points IS NOT NULL))
     ORDER BY wm.week, o.name
   `,
     [season]
@@ -638,6 +640,7 @@ export async function getManagerDetail(owner: string): Promise<ManagerDetail | n
         SUM(points_scored) AS points_for,
         SUM(opponent_points) AS points_against
       FROM weekly_matchups
+      WHERE season <> 2026 OR week <= 14
       GROUP BY season, owner_id
     ), calculated AS (
       SELECT tbs.season, tbs.team_name, o.name AS owner, tbs.made_playoffs, tbs.champion, tbs.draft_order,
@@ -688,7 +691,7 @@ export async function getManagerDetail(owner: string): Promise<ManagerDetail | n
   const totalPoints = seasons.reduce((s, r) => s + r.pointsFor, 0);
 
   const gamesRes = await pool.query(
-    `SELECT COUNT(*) AS n FROM weekly_matchups wm JOIN owners o ON o.id = wm.owner_id WHERE o.name = $1`,
+    `SELECT COUNT(*) AS n FROM weekly_matchups wm JOIN owners o ON o.id = wm.owner_id WHERE o.name = $1 AND (wm.season <> 2026 OR wm.week <= 14)`,
     [owner]
   );
   const weeksPlayed = Number(gamesRes.rows[0].n);
@@ -735,6 +738,7 @@ export async function getManagerWinPctTrend(owner: string): Promise<ManagerWinPc
         SUM(CASE WHEN points_scored < opponent_points THEN 1 ELSE 0 END) AS losses,
         SUM(CASE WHEN points_scored = opponent_points THEN 1 ELSE 0 END) AS ties
       FROM weekly_matchups
+      WHERE season <> 2026 OR week <= 14
       GROUP BY season, owner_id
     ), calculated AS (
       SELECT tbs.season, o.name AS owner,
@@ -772,7 +776,7 @@ export async function getManagerMomentum(owner: string, season: number): Promise
     `
     SELECT wm.week, wm.points_scored - wm.opponent_points AS diff
     FROM weekly_matchups wm JOIN owners o ON o.id = wm.owner_id
-    WHERE o.name = $1 AND wm.season = $2
+    WHERE o.name = $1 AND wm.season = $2 AND (wm.season <> 2026 OR wm.opponent_points IS NOT NULL)
     ORDER BY wm.week
   `,
     [owner, season]
@@ -789,8 +793,8 @@ export type ManagerWeekResult = {
   week: number;
   opponent: string;
   points: number;
-  opponentPoints: number;
-  result: "W" | "L" | "T";
+  opponentPoints: number | null;
+  result: "W" | "L" | "T" | "BYE" | "—";
   topPlayers: TopPlayer[];
 };
 
@@ -841,11 +845,12 @@ export async function getManagerWeeklyResults(owner: string, season: number): Pr
 
   return matchupsRes.rows.map((r: Record<string, any>) => {
     const points = Number(r.points);
-    const opponentPoints = Number(r.opponent_points);
-    const result: "W" | "L" | "T" = points > opponentPoints ? "W" : points < opponentPoints ? "L" : "T";
+    const opponentPoints = r.opponent_points === null ? null : Number(r.opponent_points);
+    const isBye = season === 2026 && Number(r.week) === 15 && opponentPoints === null;
+    const result = opponentPoints === null ? isBye ? "BYE" : "—" : points > opponentPoints ? "W" : points < opponentPoints ? "L" : "T";
     return {
       week: Number(r.week),
-      opponent: r.opponent ?? "—",
+      opponent: r.opponent ?? (isBye ? "Bye" : "—"),
       points,
       opponentPoints,
       result,

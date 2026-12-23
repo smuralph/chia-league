@@ -1,14 +1,15 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CurrentSeasonPlayoffBracket } from "@/components/CurrentSeasonPlayoffBracket";
-import { getSeasonStandings, getSeasonWeeklyMatchups } from "@/lib/queries";
+import { getSeasonStandings, getSeasonWeeklyMatchups, getSeasonWeeklyScores } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlayoffsPage() {
-  const [standings, weeklyMatchups] = await Promise.all([
+  const [standings, weeklyMatchups, weeklyScores] = await Promise.all([
     getSeasonStandings(2026),
     getSeasonWeeklyMatchups(2026),
+    getSeasonWeeklyScores(2026),
   ]);
   if (standings.length < 12) notFound();
 
@@ -30,7 +31,7 @@ export default async function PlayoffsPage() {
         </p>
       </div>
 
-      <CurrentSeasonPlayoffBracket standings={currentStandings} weeklyMatchups={weeklyMatchups} />
+      <CurrentSeasonPlayoffBracket standings={currentStandings} weeklyMatchups={weeklyMatchups} weeklyScores={weeklyScores} />
     </main>
   );
 }

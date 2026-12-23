@@ -78,10 +78,15 @@ function main() {
   }
 
   const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
+  const override = process.argv.find((argument) => argument.startsWith("--week="));
+  const week = override ? Number(override.slice("--week=".length)) : Number(config.currentWeek);
+  if (!Number.isInteger(week) || week < 1 || week > 18) {
+    throw new Error(`Invalid week: ${override ?? config.currentWeek}`);
+  }
   const normalized = [];
 
   for (const team of config.teams) {
-    const payload = readTeamPayload(config.season, config.currentWeek, team.teamId);
+    const payload = readTeamPayload(config.season, week, team.teamId);
     if (!payload) {
       console.warn(`No payload found for ${team.owner} (${team.teamId})`);
       continue;

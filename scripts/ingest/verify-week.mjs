@@ -24,7 +24,9 @@ console.log(`Week ${week} player rows: ${players.rows[0].rows}`);
 const recon = await pool.query(
   `SELECT w.team_name, w.points_scored, w.opponent_team_name, w.opponent_points,
           o.points_scored AS opponent_confirms,
-          w.opponent_points = o.points_scored AS pair_reconciles
+          w.opponent_points = o.points_scored
+            AND o.opponent_owner_id = w.owner_id
+            AND o.opponent_points = w.points_scored AS pair_reconciles
    FROM weekly_matchups w
    JOIN weekly_matchups o
      ON o.season = w.season AND o.week = w.week AND o.owner_id = w.opponent_owner_id
@@ -34,16 +36,24 @@ const recon = await pool.query(
 );
 console.table(recon.rows);
 const bad = recon.rows.filter((r) => !r.pair_reconciles).length;
-const unpaired = await pool.query(
-  "SELECT COUNT(*)::int AS n FROM weekly_matchups WHERE season = $1 AND week = $2 AND opponent_owner_id IS NULL",
+const counts = await pool.query(
+  `SELECT COUNT(*)::int AS total,
+          COUNT(*) FILTER (WHERE opponent_owner_id IS NULL AND opponent_points IS NULL
+            AND points_scored IS NOT NULL)::int AS byes,
+          COUNT(*) FILTER (WHERE points_scored IS NULL OR
+            (opponent_owner_id IS NULL) <> (opponent_points IS NULL))::int AS invalid
+   FROM weekly_matchups WHERE season = $1 AND week = $2`,
   [season, week]
 );
+const expectedByes = week === 15 ? 4 : 0;
+const { total, byes, invalid } = counts.rows[0];
+const expectedPaired = 12 - expectedByes;
 
-if (recon.rows.length !== 12 || bad > 0 || unpaired.rows[0].n > 0) {
-  console.error(`Week ${week} verification FAILED: ${recon.rows.length}/12 rows, ${bad} unreconciled pairs, ${unpaired.rows[0].n} unpaired.`);
+if (total !== 12 || byes !== expectedByes || invalid > 0 || recon.rows.length !== expectedPaired || bad > 0 || players.rows[0].rows === 0) {
+  console.error(`Week ${week} verification FAILED: ${total}/12 teams, ${byes}/${expectedByes} byes, ${recon.rows.length}/${expectedPaired} paired rows, ${bad} unreconciled rows, ${invalid} invalid rows.`);
   await pool.end();
   process.exit(1);
 }
 
-console.log(`Week ${week} verified: 12 matchups, all 6 pairs reconcile.`);
+console.log(`Week ${week} verified: 12 teams, ${expectedPaired / 2} reconciled pairs, ${byes} byes.`);
 await pool.end();

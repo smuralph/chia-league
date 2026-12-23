@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pool } from "./db.mjs";
+import { validateMatchups } from "./validate-current-week.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.join(__dirname, "..", "..");
@@ -34,6 +35,7 @@ function toNumber(value) {
 }
 
 function extractOpponentTeamName(payload) {
+  if (payload.summary?.detectedOpponentTeamName) return payload.summary.detectedOpponentTeamName;
   const match = (payload.rawHtmlSnippet || "").match(/Week\s+\d+\s+vs\s+(.+?)\s+•/i);
   return match ? match[1].trim() : null;
 }
@@ -98,8 +100,6 @@ async function main() {
     await client.query("BEGIN");
     await client.query("ALTER TABLE weekly_matchups ADD COLUMN IF NOT EXISTS projected_points NUMERIC");
     const teams = [];
-    const ownerIds = new Map();
-
     for (const configuredTeam of config.teams) {
       const filePath = path.join(outputDir, `team-${configuredTeam.teamId}.json`);
       if (!fs.existsSync(filePath)) {
@@ -107,16 +107,27 @@ async function main() {
       }
 
       const payload = JSON.parse(fs.readFileSync(filePath, "utf8"));
+      if (Number(payload.season) !== season || Number(payload.week) !== week ||
+          String(payload.teamId) !== String(configuredTeam.teamId) ||
+          String(payload.leagueId) !== String(config.leagueId)) {
+        throw new Error(`Scrape output identity mismatch for team ${configuredTeam.teamId}.`);
+      }
       if (payload.status !== "stats_available" || !payload.roster?.length) {
         throw new Error(`Team ${configuredTeam.teamId} does not have usable roster data.`);
       }
 
       const ownerId = await upsertOwner(client, configuredTeam.owner);
-      ownerIds.set(configuredTeam.owner, ownerId);
       const teamName = payload.teamName || configuredTeam.teamName;
       const pointsScored = toNumber(payload.summary?.detectedScore);
       const projectedPoints = extractTeamProjection(payload, week);
       const opponentTeamName = extractOpponentTeamName(payload);
+      const isBye = payload.summary?.isBye === true;
+      if (pointsScored === null || !Number.isFinite(pointsScored)) {
+        throw new Error(`Missing or invalid score for team ${configuredTeam.teamId}.`);
+      }
+      if (!isBye && !opponentTeamName) {
+        throw new Error(`Missing opponent for team ${configuredTeam.teamId}; refusing to assume a bye.`);
+      }
 
       await client.query(
         `INSERT INTO teams_by_season (season, owner_id, team_name, draft_order)
@@ -134,16 +145,19 @@ async function main() {
       );
 
       teams.push({
-        payload,
+        teamId: String(configuredTeam.teamId),
         ownerId,
         teamName,
         pointsScored,
         projectedPoints,
         opponentTeamName,
+        isBye,
+        reportedOpponentPoints: toNumber(payload.summary?.detectedOpponentScore),
         players: extractPlayerRows(payload),
       });
     }
 
+    validateMatchups(teams, season, week);
     for (const team of teams) {
       const opponent = teams.find((candidate) => candidate.teamName === team.opponentTeamName);
       await client.query(
@@ -164,9 +178,9 @@ async function main() {
           team.teamName,
           team.pointsScored,
           team.projectedPoints,
-          opponent?.ownerId || null,
+          opponent?.ownerId ?? null,
           team.opponentTeamName,
-          opponent?.pointsScored || null,
+          opponent?.pointsScored ?? null,
         ]
       );
 
