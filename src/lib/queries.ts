@@ -556,6 +556,35 @@ export async function getCurrentSeasonPreviewData(season: number): Promise<{
 
 export type WeeklyScorePoint = { week: number; owner: string; points: number };
 
+export type SeasonRecapPlayerPoint = {
+  week: number;
+  owner: string;
+  player: string;
+  position: string | null;
+  actual: number;
+  projected: number | null;
+};
+
+export async function getSeasonRecapPlayerPoints(season: number, owner?: string): Promise<SeasonRecapPlayerPoint[]> {
+  const res = await pool.query(
+    `SELECT p.week, o.name AS owner, p.player_name AS player, p.pos AS position,
+      p.fan_pts AS actual, p.proj_pts AS projected
+    FROM player_weekly_stats p
+    JOIN owners o ON o.id = p.owner_id
+    WHERE p.season = $1 AND ($2::text IS NULL OR o.name = $2) AND p.week <= 17 AND NOT p.is_bench
+      AND p.player_name IS NOT NULL AND p.fan_pts IS NOT NULL`,
+    [season, owner ?? null]
+  );
+  return res.rows.map((row) => ({
+    week: Number(row.week),
+    owner: row.owner,
+    player: row.player,
+    position: row.position,
+    actual: Number(row.actual),
+    projected: row.projected === null ? null : Number(row.projected),
+  }));
+}
+
 export async function getSeasonWeeklyScores(season: number): Promise<WeeklyScorePoint[]> {
   const res = await pool.query(
     `

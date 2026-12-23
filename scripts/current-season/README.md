@@ -12,6 +12,10 @@ node scripts\ingest\verify-week.mjs 15
 
 The ingester writes to the database configured in `.env.local`, inside a transaction. It requires all 12 rosters, four explicitly detected byes matching the confirmed bracket, and reciprocal scores for the four matchups; resolve scrape errors before retrying. Bye teams retain their weekly scores and player stats without receiving a win or loss. The 2026 regular-season standings and bracket seeds remain based on Weeks 1–14. The scrape does not determine whether Yahoo has finalized scores, so wait for the matchup week to finish and any scoring corrections before ingesting.
 
+The bracket advances the higher scorer from each ingested opening-round matchup into the semifinals. Tied games remain undecided until semifinal matchups are ingested.
+
+After a decisive playoff result is ingested, the eliminated team's last bracket appearance and manager page include a season recap; both finalists receive recaps after the final. The projection comparison uses starter weeks through that result with actual and projected points available, and requires at least three such starts per player.
+
 This folder stores the ready-to-activate scrape + normalize pipeline for when the new fantasy season begins and Yahoo API access is still unavailable.
 
 ## Goal

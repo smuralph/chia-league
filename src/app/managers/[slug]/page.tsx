@@ -6,7 +6,10 @@ import {
   getManagerWinPctTrend,
   getManagerMomentum,
   getManagerWeeklyResults,
+  getSeasonRecapPlayerPoints,
 } from "@/lib/queries";
+import { getCurrentSeasonPlayoffData } from "@/lib/currentSeasonPlayoffData";
+import { buildSeasonRecap } from "@/lib/seasonRecap";
 import { slugifyOwner } from "@/lib/avatars";
 import { Avatar } from "@/components/Avatar";
 import { KpiCard } from "@/components/KpiCard";
@@ -14,7 +17,10 @@ import { ManagerWinPctChart } from "@/components/ManagerWinPctChart";
 import { DraftVsFinishChart } from "@/components/DraftVsFinishChart";
 import { ManagerMomentumChart } from "@/components/ManagerMomentumChart";
 import { ManagerWeeklyResultsTable } from "@/components/ManagerWeeklyResultsTable";
+import { SeasonRecapContent } from "@/components/SeasonRecapContent";
 import type { MomentumPoint, ManagerWeekResult } from "@/lib/queries";
+
+export const dynamic = "force-dynamic";
 
 // A couple of early seasons (2014-2015) carry final_rank/draft_order values
 // up to 14 even though only 12 teams played that year - a quirk in the
@@ -45,8 +51,19 @@ export default async function ManagerPage({ params }: PageProps<"/managers/[slug
   if (!match) notFound();
 
   const owner = match.owner;
-  const [detail, winPctTrend] = await Promise.all([getManagerDetail(owner), getManagerWinPctTrend(owner)]);
+  const [detail, winPctTrend, playoffData] = await Promise.all([
+    getManagerDetail(owner), getManagerWinPctTrend(owner), getCurrentSeasonPlayoffData(),
+  ]);
   if (!detail) notFound();
+
+  const recapResult = playoffData.results.find((result) => result.team.owner === owner);
+  let recap = null;
+  if (recapResult) {
+    const standing = playoffData.standings.find((row) => row.owner === owner);
+    if (!standing) throw new Error(`Missing standings for ${owner}`);
+    const playerPoints = await getSeasonRecapPlayerPoints(2026, owner);
+    recap = buildSeasonRecap(recapResult, standing, playoffData.weeklyMatchups, playoffData.weeklyScores, playerPoints);
+  }
 
   const [momentumEntries, weeklyResultsEntries] = await Promise.all([
     Promise.all(
@@ -82,6 +99,12 @@ export default async function ManagerPage({ params }: PageProps<"/managers/[slug
           </div>
         </div>
       </div>
+
+      {recap && (
+        <section className="rounded-lg border p-5" style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--foreground)" }}>
+          <SeasonRecapContent recap={recap} />
+        </section>
+      )}
 
       <section className="grid grid-cols-2 sm:grid-cols-4 gap-4">
         <KpiCard label="Career Record" value={`${career.wins}-${career.losses}${career.ties ? `-${career.ties}` : ""}`} />

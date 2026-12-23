@@ -1,21 +1,24 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CurrentSeasonPlayoffBracket } from "@/components/CurrentSeasonPlayoffBracket";
-import { getSeasonStandings, getSeasonWeeklyMatchups, getSeasonWeeklyScores } from "@/lib/queries";
+import { getSeasonRecapPlayerPoints } from "@/lib/queries";
+import { getCurrentSeasonPlayoffData } from "@/lib/currentSeasonPlayoffData";
+import { buildSeasonRecap } from "@/lib/seasonRecap";
 
 export const dynamic = "force-dynamic";
 
 export default async function PlayoffsPage() {
-  const [standings, weeklyMatchups, weeklyScores] = await Promise.all([
-    getSeasonStandings(2026),
-    getSeasonWeeklyMatchups(2026),
-    getSeasonWeeklyScores(2026),
+  const [{ standings, weeklyMatchups, weeklyScores, results }, playerPoints] = await Promise.all([
+    getCurrentSeasonPlayoffData(),
+    getSeasonRecapPlayerPoints(2026),
   ]);
   if (standings.length < 12) notFound();
 
-  const currentStandings = [...standings]
-    .sort((a, b) => b.wins - a.wins || b.pointsFor - a.pointsFor || a.owner.localeCompare(b.owner))
-    .map((row, index) => ({ ...row, finalRank: index + 1 }));
+  const recaps = results.map((result) => {
+    const standing = standings.find((row) => row.owner === result.team.owner);
+    if (!standing) throw new Error(`Missing standings for ${result.team.owner}`);
+    return buildSeasonRecap(result, standing, weeklyMatchups, weeklyScores, playerPoints);
+  });
 
   return (
     <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-10 flex flex-col gap-6">
@@ -31,7 +34,7 @@ export default async function PlayoffsPage() {
         </p>
       </div>
 
-      <CurrentSeasonPlayoffBracket standings={currentStandings} weeklyMatchups={weeklyMatchups} weeklyScores={weeklyScores} />
+      <CurrentSeasonPlayoffBracket standings={standings} weeklyMatchups={weeklyMatchups} weeklyScores={weeklyScores} recaps={recaps} />
     </main>
   );
 }
